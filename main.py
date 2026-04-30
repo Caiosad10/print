@@ -1,24 +1,34 @@
 import os 
 import streamlit as st
 import time
+import subprocess  
 
-def salvar_arquivo(arquivo):
-    pasta_temp =  "temp"
+#Função para copiar os arquivos selecionados para uma pasta temporaria, garantindo que os nomes dos arquivos sejam validos e evitando problemas de acesso
+def copiar_para_temp(lista_de_arquivo):
+    pasta_temp = "temp" # nome da pasta temporária onde os arquivos serão copiados
 
+    # cria a pasta temp se não existir
     if not os.path.exists(pasta_temp):
         os.makedirs(pasta_temp)
 
-    caminho_arquivo = []
+    caminhos_temp = [] # lista para armazenar os caminhos dos arquivos copiados
 
-    for arquivo in arquivo:
-        caminho = os.path.join(pasta_temp, arquivo.name)
+    # loop para copiar cada arquivo selecionado para a pasta temp
+    for arquivo in lista_de_arquivo: 
 
-        with open(caminho, "wb") as f:
+        nome = arquivo.name.replace(" ", "_") # substitui espaços por underscores para evitar problemas de nomeação
+
+        destino = os.path.join(pasta_temp, nome) # caminho completo do arquivo de destino na pasta temp
+
+        # copia o arquivo para a pasta. o metodo getbuffer() é utilizado para obter o conteudo do arquivo em bytes, para que possa ser escrito corretamente no destino
+        with open(destino, "wb") as f:
             f.write(arquivo.getbuffer())
 
-        caminho_arquivo.append(caminho)
+        caminhos_temp.append(destino)
 
+    return caminhos_temp
 
+# Função para limpar a pasta temporaria, servindo apenas para não acumular lixo e garantir que a proxima impressão não repita os mesmos arquivos
 def limpar_temp():
     pasta_temp = "temp"
 
@@ -30,28 +40,64 @@ def limpar_temp():
         if os.path.isfile(caminho):
             os.remove(caminho)
 
-def impressao():
-    arquivos = ["arquivo1.txt", "arquivo2.txt", "arquivo3.txt"]
+# Função imprimir
+def impressao(arquivos):
 
-    status = st.empty()
-    progress = st.progress(0)
+    progress = st.progress(0) # barra de progresso para mostrar o andamento da impressão
+    status = st.empty() # espaço para mostrar mensagens de status, como qual arquivo está sendo impresso e se houve algum erro
 
     total = len(arquivos)
 
-    for i, nome in enumerate(arquivos, start=1):
-        status.write(f'Imprimindo: {nome} ({i} de {total})')
-        progress.progress(i / total)
-        time.sleep(1)
+    sumatra = r"C:\Users\Citra LTDA\AppData\Local\SumatraPDF\Sumatr aPDF.exe" # Para o programa SumatraPDF - Util para impressoes rapidas sem formatação
 
-    st.success("Impressão concluída!")
+    adobe = r"C:\Program Files\Adobe\Acrobat DC\Acrobat\Acrobat.exe" # Para o programa Adobe Acrobat - Util para impressões com formatação, mas mais lento
+
+    # loop para imprimir cada arquivo dentro da pasta temp
+    for i, caminho in enumerate(arquivos, start=1):
+        nome = os.path.basename(caminho)
+
+        status.info(f"Imprimindo: {nome} ({i}/{total})") # Atualiza a mensagem para o arquivo atual sendo impresso
+
+        try:
+            subprocess.Popen([adobe, "/N", "/T", caminho])
+
+            tamanho_mb = os.path.getsize(caminho) / (1024 * 1024)  # Tamanho em MB
+            tempo_espera = max(5, tamanho_mb * 3)  # Simula o tempo de impressão baseado no tamanho do arquivo, garantindo um tempo mínimo de 5 segundos para arquivos pequenos
+
+            time.sleep(tempo_espera)
+
+        except Exception as e:
+            st.error(f"Erro ao imprimir {nome}: {e}")
+
+
+        progress.progress(i / total)
+        
+
+    status.success("Impressão concluída!")
 
 
 def main():
     st.title("Simulador de Impressão")
-    st.write("Clique no botão para iniciar a impressão dos arquivos.")
+    
+    lista_de_arquivos = st.file_uploader("Selecione os arquivos PDF para impressão", accept_multiple_files=True, type=["pdf"]) # Permite selecionar varios arquivos, apenas PDF
 
-    if st.button("Iniciar Impressão"):
-        impressao()
+    if lista_de_arquivos:
+        st.session_state["uploads"] = lista_de_arquivos # Armazena os arquivos selecionados na sessão para que possam ser acessados posteriormente durante a impressão
+
+        st.write(f"Arquivos selecionados: {len(lista_de_arquivos)}")
+        for arquivo in lista_de_arquivos:
+            st.write(arquivo.name)
+
+        if st.button("Iniciar Impressão"):
+            if "uploads" not in st.session_state:
+                st.warning("Nenhum arquivo selecionado para impressão.")
+                return
+        
+            arquivos_temp = copiar_para_temp(st.session_state["uploads"])
+            impressao(arquivos_temp)
+
+            limpar_temp()
+
 
 if __name__ == "__main__":
     main()
