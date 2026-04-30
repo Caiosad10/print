@@ -77,7 +77,7 @@ def impressao(arquivos):
 
 
 def main():
-    st.title("Simulador de Impressão")
+    st.title("Impressão Automatizada")
     
     lista_de_arquivos = st.file_uploader("Selecione os arquivos PDF para impressão", accept_multiple_files=True, type=["pdf"]) # Permite selecionar varios arquivos, apenas PDF
 
