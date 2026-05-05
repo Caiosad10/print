@@ -79,7 +79,10 @@ def impressao(arquivos):
 def main():
     st.title("Impressão Automatizada")
     
-    lista_de_arquivos = st.file_uploader("Selecione os arquivos PDF para impressão", accept_multiple_files=True, type=["pdf"]) # Permite selecionar varios arquivos, apenas PDF
+    if "uploader_key" not in st.session_state:
+        st.session_state["uploader_key"] = 0 # Inicializa a chave do uploader para garantir que ele seja recriado corretamente quando necessário
+
+    lista_de_arquivos = st.file_uploader("Selecione os arquivos PDF para impressão", accept_multiple_files=True, type=["pdf"], key=f'uploader_{st.session_state["uploader_key"]}') # Permite selecionar varios arquivos, apenas PDF
 
     if lista_de_arquivos:
         st.session_state["uploads"] = lista_de_arquivos # Armazena os arquivos selecionados na sessão para que possam ser acessados posteriormente durante a impressão
@@ -97,6 +100,15 @@ def main():
             impressao(arquivos_temp)
 
             limpar_temp()
+
+        if st.button("Limpar Lista de Impressão"):
+            try: 
+                limpar_temp()
+                st.session_state["uploader_key"] += 1 # Incrementa a chave do uploader para forçar a recriação do componente e limpar os arquivos selecionados
+                st.session_state.pop("uploads", None) # Remove os arquivos armazenados na sessão para
+                st.rerun() # Reinicia a aplicação para refletir as mudanças e limpar a interface
+            except Exception as e:
+                st.error(f"Erro ao limpar a lista: {e}")
 
 
 if __name__ == "__main__":
